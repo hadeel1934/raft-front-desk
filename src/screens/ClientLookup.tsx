@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search, Loader2, AlertCircle, UserRound, Users, CalendarDays } from 'lucide-react';
+import { Search, Loader2, AlertCircle, UserRound, Users, CalendarDays, SearchX, RotateCcw } from 'lucide-react';
 import Layout from '@/components/Layout';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
@@ -95,6 +95,30 @@ export default function ClientLookup({ navigate }: { navigate: (r: Route) => voi
     void search();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function clearSearch() {
+    setQuery('');
+    void (async () => {
+      setSearching(true);
+      setError(null);
+      setDetail(null);
+      const { data, error: err } = await supabase
+        .schema('raft')
+        .from('person')
+        .select(
+          'personid, firstname, lastname, address, city, state, zip, phone, email, client!inner(clientid)'
+        )
+        .order('lastname', { ascending: true })
+        .limit(25);
+      if (err) {
+        setError(err.message);
+        setResults(null);
+      } else {
+        setResults(data ?? []);
+      }
+      setSearching(false);
+    })();
+  }
 
   async function openDetail(person: PersonRow) {
     setDetailLoading(true);
@@ -293,7 +317,20 @@ export default function ClientLookup({ navigate }: { navigate: (r: Route) => voi
       )}
 
       {results && results.length === 0 && !error && (
-        <p className="mt-6 text-sm text-stone-500">No clients match that search.</p>
+        <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-stone-300 bg-white px-6 py-10 text-center">
+          <SearchX className="h-8 w-8 text-stone-300" />
+          <p className="mt-3 font-semibold text-stone-700">No clients found</p>
+          <p className="mt-1 text-sm text-stone-500">
+            No clients match "{query.trim()}". Check the spelling or try a different name or email.
+          </p>
+          <button
+            onClick={clearSearch}
+            className="mt-4 flex items-center gap-2 rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-100"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Clear search &amp; show all clients
+          </button>
+        </div>
       )}
 
       {results && results.length > 0 && (
